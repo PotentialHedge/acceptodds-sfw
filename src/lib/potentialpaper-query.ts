@@ -4,9 +4,13 @@ import type { SearchNode } from './query';
  * This site's search (`lib/query.ts`) as PotentialPaper's, for the visitors the split test sends there
  * (`lib/split.ts`). PotentialPaper has `title:`, `author:` and `venue:` too; a keyword or an area becomes a phrase
  * in its papers; `review:` a phrase looked for in its reviews (`in:reviews`, which scopes every word of the query,
- * so words are then also looked for in its papers, `in:paper`). What it has no field for (scores, status, outcome)
- * is dropped. Pure, so `proxy.ts` and the pages share it.
+ * so words are then also looked for in its papers, `in:paper`). Review scores (`rating>=3`, `soundness>=2.5`) and
+ * `outcome:` it has as this site does. What it has no field for (a market's status, chance, volume, trades) is
+ * dropped. Pure, so `proxy.ts` and the pages share it.
  */
+
+/** The number fields PotentialPaper compares as this site does: mean review scores. */
+const SCORES = new Set(['rating', 'soundness', 'informativeness', 'presentation', 'confidence']);
 
 /** A phrase or a field's value, quoted when it has to be, with no quote inside to break out of. */
 function quoted(value: string): string {
@@ -49,6 +53,10 @@ function serialize(node: SearchNode, scope: Scope, top: boolean): string | null 
       }
       return `${node.op === '!=' ? '-' : ''}${node.field}:${quoted(node.value)}`;
     }
+    case 'compare':
+      return SCORES.has(node.field) ? `${node.field}${node.op}${node.value}` : null;
+    case 'outcome':
+      return `${node.op === '!=' ? '-' : ''}outcome:${node.value}`;
     case 'review': {
       if (node.op !== '=') return null;
       scope.reviews = true;
@@ -88,9 +96,8 @@ export function potentialPaperSort(sort: string | null | undefined): string | nu
     case 'rating':
     case 'newest':
     case 'recommended':
-      return sort;
     case 'popular':
-      return 'activity';
+      return sort;
     default:
       return null;
   }
