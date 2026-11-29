@@ -97,7 +97,7 @@ export default async function PaperPage({ params }: { params: Promise<{ slug: st
   }
   const requestHeaders = await headers();
   const viewer = await viewerFromHeaders(requestHeaders);
-  const split = await splitTarget(listing, requestHeaders, viewer !== null);
+  const split = await splitTarget(listing, requestHeaders);
   if (split.sendTo) redirect(split.sendTo);
   // The minimap itself is the browser's to fetch, once it scrolls into view: here only whether there is one.
   const [{ markets, followers }, citations, related, mapped, reviews] = await Promise.all([
@@ -247,11 +247,10 @@ export default async function PaperPage({ params }: { params: Promise<{ slug: st
 async function splitTarget(
   listing: Listing,
   requestHeaders: Headers,
-  signedIn: boolean,
 ): Promise<{ sendTo: string | null; stayed: boolean }> {
   const none = { sendTo: null, stayed: false };
   const share = splitShare();
-  if (share === 0 || signedIn || isBot(requestHeaders.get('user-agent'))) return none;
+  if (share === 0 || isBot(requestHeaders.get('user-agent'))) return none;
   const cookie = new RegExp(`(?:^|;\\s*)${SPLIT_COOKIE}=(\\d+)`).exec(requestHeaders.get('cookie') ?? '')?.[1];
   const bucket = parseBucket(requestHeaders.get(SPLIT_HEADER)) ?? parseBucket(cookie);
   if (bucket === null) return none;

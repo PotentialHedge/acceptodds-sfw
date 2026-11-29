@@ -5,7 +5,8 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SplitControl } from '@/components/SplitControl';
 import { isBot, parseBucket, SPLIT_COOKIE, SPLIT_HEADER, splitShare } from '@/lib/split';
-import { potentialPaperHomeUrl, POTENTIALPAPER_VENUE } from '@/server/potentialpaper';
+import { potentialPaperHomeUrl } from '@/server/potentialpaper';
+import { potentialPaperQuery, potentialPaperSort, potentialPaperVenue } from '@/lib/potentialpaper-query';
 import { Collapsible } from '@/components/Collapsible';
 import { FilterIcon, MoreIcon } from '@/components/icons';
 import { Pager } from '@/components/Pager';
@@ -25,7 +26,7 @@ import { DISMISSED_COOKIE, parseDismissed } from '@/lib/announcements';
 import { Wordmark } from '@/components/Wordmark';
 import { ui } from '@/components/ui';
 import { REPO_URL, X_PROFILE_URL } from '@/lib/links';
-import { parseSearch } from '@/lib/query';
+import { parseSearch, type SearchNode } from '@/lib/query';
 import { normalizeSearch, SEARCH_MAX_LENGTH } from '@/lib/search';
 import { viewerFromHeaders } from '@/server/auth';
 import { currentVenue } from '@/server/current-venue';
@@ -190,10 +191,10 @@ export default async function Home({
   const statusFilter: Status = status;
   const requestHeaders = await headers();
   const viewer = await viewerFromHeaders(requestHeaders);
-  const split = homeSplitTarget(requestHeaders, viewer !== null, {
+  const split = homeSplitTarget(requestHeaders, {
     kind,
-    q,
-    plain: !parsed || (parsed.fields.size === 0 && parsed.errors.length === 0),
+    node: parsed?.node ?? null,
+    sort: one(sp.sort),
     following: one(sp.following) === '1',
   });
   if (split.sendTo) redirect(split.sendTo);
@@ -594,20 +595,28 @@ function SortLink({ pinned, ...props }: ComponentProps<typeof Link> & { pinned: 
 
 /**
  * The split test (`lib/split.ts`) on the home page: where this visitor is sent instead, if anywhere, and whether they
- * are one who could have been and stayed (counted by `SplitControl`). Only the venue PotentialPaper lists, browsed or
- * searched in plain words (it has no search syntax); never a list of followed papers, which is an account's.
+ * are one who could have been and stayed (counted by `SplitControl`). A venue PotentialPaper lists, or every venue,
+ * browsed or searched, the search in its syntax (`lib/potentialpaper-query.ts`); a list of followed papers goes to
+ * the reader's list there.
  */
 function homeSplitTarget(
   requestHeaders: Headers,
-  signedIn: boolean,
-  view: { kind: string | null; q: string | null; plain: boolean; following: boolean },
+  view: { kind: string | null; node: SearchNode | null; sort: string | undefined; following: boolean },
 ): { sendTo: string | null; stayed: boolean } {
   const none = { sendTo: null, stayed: false };
   const share = splitShare();
-  if (share === 0 || signedIn || isBot(requestHeaders.get('user-agent'))) return none;
-  if (view.kind !== POTENTIALPAPER_VENUE || !view.plain || view.following) return none;
+  if (share === 0 || isBot(requestHeaders.get('user-agent'))) return none;
+  const venue = potentialPaperVenue(view.kind);
+  if (venue === undefined) return none;
   const cookie = new RegExp(`(?:^|;\\s*)${SPLIT_COOKIE}=(\\d+)`).exec(requestHeaders.get('cookie') ?? '')?.[1];
   const bucket = parseBucket(requestHeaders.get(SPLIT_HEADER)) ?? parseBucket(cookie);
   if (bucket === null) return none;
-  return bucket < share ? { sendTo: potentialPaperHomeUrl(view.q), stayed: false } : { sendTo: null, stayed: true };
+  if (bucket >= share) return { sendTo: null, stayed: true };
+  const url = potentialPaperHomeUrl({
+    q: potentialPaperQuery(view.node),
+    venue,
+    sort: potentialPaperSort(view.sort),
+    following: view.following,
+  });
+  return { sendTo: url, stayed: false };
 }

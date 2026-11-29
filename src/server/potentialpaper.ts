@@ -56,11 +56,24 @@ export function potentialPaperUrl(path: string): string {
   return `${SITE}${path}?ref=acceptodds`;
 }
 
-/** The venue PotentialPaper lists, the only one whose home page is sent there. */
-export const POTENTIALPAPER_VENUE = 'ICLR 2027';
-
-/** Its home page, or its search for `q` (plain words: it has no search syntax), marked as coming from here. */
-export function potentialPaperHomeUrl(q: string | null): string {
-  const params = new URLSearchParams(q ? { q, ref: 'acceptodds' } : { ref: 'acceptodds' });
+/**
+ * Its home page, or its search, for a venue (`null`: every venue), in its search syntax
+ * (`lib/potentialpaper-query.ts`) and sort, and only the papers the reader follows there, marked as coming from here.
+ */
+export function potentialPaperHomeUrl(view: {
+  q?: string | null;
+  venue?: string | null;
+  sort?: string | null;
+  following?: boolean;
+}): string {
+  const params = new URLSearchParams();
+  if (view.q) params.set('q', view.q);
+  if (view.venue) params.set('venue', view.venue);
+  if (view.sort) params.set('sort', view.sort);
+  if (view.following) params.set('following', '1');
+  params.set('ref', 'acceptodds');
   return `${SITE}/?${params}`;
 }
+
+/** Its paper map, a page of the paper map plugin every reader there has. */
+export const POTENTIALPAPER_MAP = '/x/benedict-armstrong/paper-map/map';
